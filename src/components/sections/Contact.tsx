@@ -7,6 +7,7 @@ import { CE_PATH, CE_VIEWBOX, UNIT_POS } from "@/content/geo";
 import { CONTACT_TOPICS, FIRM, UNITS } from "@/content/site";
 import { useSite } from "@/providers/SiteProvider";
 import { EASE_GLASS } from "@/lib/motion";
+import { LITE } from "@/lib/perf";
 import { LineReveal, FadeIn } from "@/components/fx/Reveal";
 
 /* ------------------------------------------------------------------ */
@@ -182,7 +183,7 @@ function ContactForm({ unit, setUnit }: { unit: string; setUnit: (u: string) => 
   )}`;
 
   return (
-    <div className="glass rounded-[30px] p-6 md:p-10">
+    <div className="glass glass-flat rounded-[30px] p-6 md:p-10">
       <div className="relative z-10">
         {sent ? (
           <motion.div
@@ -422,7 +423,7 @@ export default function Contact() {
 
   useEffect(() => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || LITE) return;
     const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => undefined) : v.pause()), {
       threshold: 0.05,
     });
@@ -432,17 +433,22 @@ export default function Contact() {
 
   return (
     <section id="contato" className="relative overflow-hidden py-20 md:py-28" aria-label="Contato">
-      <video
-        ref={videoRef}
-        src={reel720}
-        poster={reelPoster}
-        muted
-        loop
-        playsInline
-        preload="none"
-        aria-hidden
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+      {/* no celular, imagem estática no lugar do vídeo de fundo (economia de bateria e de dados) */}
+      {LITE ? (
+        <img src={reelPoster} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <video
+          ref={videoRef}
+          src={reel720}
+          poster={reelPoster}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
       <div className="absolute inset-0 bg-[#0c0406]/80" />
       <div className="absolute inset-0 bg-[radial-gradient(80%_60%_at_80%_20%,rgba(128,0,32,.45),transparent)]" />
 

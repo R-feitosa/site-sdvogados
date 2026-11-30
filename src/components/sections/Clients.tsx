@@ -8,8 +8,9 @@ import {
   useVelocity,
   wrap,
 } from "framer-motion";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
+import { observeVisibility } from "@/lib/perf";
 
 // PNG com fundo transparente: <nome>.png (cores) e <nome>-mono.png (branco), gerados por scripts/make_logo_png.py
 const logos = import.meta.glob("@/assets/web/logos/*.png", { eager: true, import: "default" }) as Record<
@@ -62,12 +63,20 @@ export default function Clients() {
   const velocityFactor = useTransform(smoothVelocity, [0, 1000], [0, 4], { clamp: false });
   const direction = useRef(1);
   const paused = useRef(false);
+  const visible = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
   const reduced = prefersReducedMotion();
+
+  // só anima com a faixa na tela
+  useEffect(() => {
+    if (!sectionRef.current) return;
+    return observeVisibility(sectionRef.current, (v) => (visible.current = v));
+  }, []);
 
   const x = useTransform(baseX, (v) => `${wrap(-50, 0, v)}%`);
 
   useAnimationFrame((_, delta) => {
-    if (reduced) return;
+    if (reduced || !visible.current) return;
     let move = direction.current * -1.6 * (delta / 1000);
     const vf = velocityFactor.get();
     if (vf < 0) direction.current = -1;
@@ -78,17 +87,18 @@ export default function Clients() {
   });
 
   return (
-    <section aria-label="Clientes" className="relative py-10 md:py-14">
+    <section ref={sectionRef} aria-label="Clientes" className="relative py-10 md:py-14">
       <div className="shell mb-6 flex items-end justify-between gap-6 md:mb-8">
         <p className="max-w-[34ch] text-[15px] text-white/60">Empresas que confiam o seu jurídico ao nosso time.</p>
         <p className="hidden text-[13px] text-white/40 md:block">Passe o mouse para ver em cores</p>
       </div>
       <div
-        className="glass glass-soft mask-fade-x overflow-hidden rounded-none border-y border-white/5 py-5"
+        className="glass glass-soft overflow-hidden rounded-none border-y border-white/5 py-5"
         onPointerEnter={() => (paused.current = true)}
         onPointerLeave={() => (paused.current = false)}
       >
-        <motion.ul className="relative z-10 flex w-max" style={{ x }}>
+        <div className="mask-fade-x relative z-10">
+        <motion.ul className="flex w-max will-change-transform" style={{ x }}>
           {[0, 1].map((dup) =>
             items.map((logo) => (
               <li key={`${dup}-${logo.key}`} className="px-2 md:px-3" aria-hidden={dup === 1}>
@@ -115,6 +125,7 @@ export default function Clients() {
             )),
           )}
         </motion.ul>
+        </div>
       </div>
     </section>
   );

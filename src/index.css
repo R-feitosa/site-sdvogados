@@ -249,7 +249,6 @@
       background-color 0.4s var(--ease-glass),
       color 0.4s var(--ease-glass),
       box-shadow 0.4s var(--ease-glass);
-    will-change: transform;
   }
   .btn-solid {
     background: #fff;
@@ -347,6 +346,41 @@
 .ambient-blob {
   animation: ambient-drift 28s ease-in-out infinite;
   will-change: transform;
+}
+
+/* ==========================================================================
+   Perfil leve (celular/tablet): mesmo visual, bem menos trabalho de GPU
+   ========================================================================== */
+html.lite {
+  --glass-blur: 10px;
+}
+html.lite .glass {
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+}
+/* vidros pequenos/decorativos: sem desfoque, com fundo um pouco mais denso */
+html.lite .glass-soft {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  --glass-fill: linear-gradient(140deg, rgba(48, 16, 22, 0.78), rgba(28, 9, 13, 0.7));
+}
+/* cartões sobre fundo escuro ou que deslizam: sem desfoque no celular (visual praticamente idêntico) */
+html.lite .glass-flat {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)),
+    linear-gradient(rgba(12, 4, 6, 0.4), rgba(12, 4, 6, 0.4));
+}
+html.lite .glass-flat.glass-wine {
+  background: linear-gradient(145deg, rgba(128, 0, 32, 0.72) 0%, rgba(86, 16, 16, 0.62) 60%, rgba(128, 0, 32, 0.68) 100%);
+}
+html.lite .noise::before,
+html.lite .specular::after {
+  display: none;
+}
+html.lite .ambient-blob {
+  animation: none;
+  will-change: auto;
 }
 
 /* Fallback para navegadores sem backdrop-filter */

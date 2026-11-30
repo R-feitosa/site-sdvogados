@@ -1,6 +1,7 @@
 import Lenis from "lenis";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { prefersReducedMotion } from "@/lib/motion";
+import { LITE } from "@/lib/perf";
 
 type SiteContextValue = {
   /** a abertura (preloader) terminou e a página pode animar */
@@ -26,7 +27,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const locks = useRef(new Set<string>());
 
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    // No celular a rolagem nativa é mais fluida e econômica; Lenis só no desktop
+    if (prefersReducedMotion() || LITE) return;
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),

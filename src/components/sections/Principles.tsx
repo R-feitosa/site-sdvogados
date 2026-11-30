@@ -3,6 +3,7 @@ import { useRef } from "react";
 import silk from "@/assets/web/silk.webp";
 import { PRINCIPLES } from "@/content/site";
 import { LineReveal, FadeIn } from "@/components/fx/Reveal";
+import { LITE } from "@/lib/perf";
 import Tilt from "@/components/fx/Tilt";
 
 /**
@@ -32,7 +33,7 @@ export default function Principles() {
       }}
     >
       <div className="relative overflow-hidden rounded-[32px]">
-        <motion.div className="absolute inset-[-8%]" style={{ y: bgY, scale: bgScale }}>
+        <motion.div className="absolute inset-[-8%] will-change-transform" style={LITE ? undefined : { y: bgY, scale: bgScale }}>
           <motion.img
             src={silk}
             alt=""

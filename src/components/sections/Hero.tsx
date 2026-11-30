@@ -8,6 +8,7 @@ import { COMPLIANCE, HERO_STATS } from "@/content/site";
 const STATS = HERO_STATS.filter((s) => COMPLIANCE.showResultFigures || !s.result);
 import { useSite } from "@/providers/SiteProvider";
 import { EASE_GLASS, clamp, lerp, prefersReducedMotion } from "@/lib/motion";
+import { LITE, observeVisibility } from "@/lib/perf";
 import { LineReveal } from "@/components/fx/Reveal";
 import CountUp from "@/components/fx/CountUp";
 import Magnetic from "@/components/fx/Magnetic";
@@ -28,6 +29,9 @@ export default function Hero() {
   const { introDone, scrollTo } = useSite();
   const sectionRef = useRef<HTMLElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const stageElRef = useRef<HTMLDivElement>(null);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const tagRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Stage>({ w: 0, h: 0, l: 0, t: 0, W: 0, H: 0 });
@@ -49,6 +53,7 @@ export default function Hero() {
     px: 0,
     py: 0,
   });
+  const wake = useRef<() => void>(() => undefined);
 
   /* Enquadramento "cover" calculado em JS para alinhar as duas fotos */
   useEffect(() => {
@@ -68,21 +73,33 @@ export default function Hero() {
         L.x = L.tx = W * 0.66;
         L.y = L.ty = H * 0.42;
       }
+      wake.current();
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  /* Loop da lente: interpolação suave + piloto automático quando ocioso */
+  /*
+   * Loop da lente. Tudo é feito com transform (camadas da GPU), sem repintar a imagem:
+   * a "janela" redonda se desloca e o conteúdo dentro dela se desloca ao contrário, ampliado.
+   * O loop só roda com o hero visível e a aba ativa, e dorme quando a lente está parada.
+   */
   useEffect(() => {
     const wrap = wrapRef.current;
     const ring = ringRef.current;
-    if (!wrap || !ring) return;
+    const win = windowRef.current;
+    const inner = innerRef.current;
+    const stageEl = stageElRef.current;
+    if (!wrap || !ring || !win || !inner || !stageEl) return;
     const reduced = prefersReducedMotion();
     let raf = 0;
+    let visible = true;
+    let lastSize = -1;
+    let idleTimer = 0;
     const t0 = performance.now();
 
     const frame = (now: number) => {
+      raf = 0;
       const L = lens.current;
       const S = stageRef.current;
       const mobile = S.W < 768;
@@ -92,7 +109,8 @@ export default function Hero() {
 
       const idle = !L.user || now - L.lastMove > 4200;
       if (idle && !reduced) {
-        const t = (now - t0) / 1000;
+        // no celular o piloto automático anda mais devagar
+        const t = ((now - t0) / 1000) * (LITE ? 0.7 : 1);
         const cx = mobile ? 0.5 : 0.64;
         const cy = mobile ? 0.3 : 0.4;
         const ax = mobile ? 0.26 : 0.17;
@@ -106,32 +124,69 @@ export default function Hero() {
       L.y = lerp(L.y, L.ty, k);
       L.r = lerp(L.r, L.tr, 0.08);
       L.z = lerp(L.z, L.tz, 0.1);
-      L.px = lerp(L.px, ((L.x / (S.W || 1)) - 0.5) * -18, 0.05);
-      L.py = lerp(L.py, ((L.y / (S.H || 1)) - 0.5) * -12, 0.05);
-
-      // coordenadas no palco (para máscara e origem do zoom)
-      const lx = L.x - S.l - L.px;
-      const ly = L.y - S.t - L.py;
-      wrap.style.setProperty("--lx", `${lx}px`);
-      wrap.style.setProperty("--ly", `${ly}px`);
-      wrap.style.setProperty("--r", `${L.r}px`);
-      wrap.style.setProperty("--z", `${L.z}`);
-      wrap.style.setProperty("--px", `${L.px}px`);
-      wrap.style.setProperty("--py", `${L.py}px`);
-
-      const d = L.r * 2;
-      ring.style.width = `${d}px`;
-      ring.style.height = `${d}px`;
-      ring.style.transform = `translate3d(${L.x - L.r}px, ${L.y - L.r}px, 0)`;
-      ring.style.opacity = L.r > 4 ? "1" : "0";
-      if (tagRef.current) {
-        tagRef.current.style.transform = `translate3d(${L.x}px, ${L.y + L.r + 14}px, 0) translateX(-50%)`;
-        tagRef.current.style.opacity = L.user && !idle && L.r > 40 ? "1" : "0";
+      if (!LITE) {
+        L.px = lerp(L.px, (L.x / (S.W || 1) - 0.5) * -18, 0.05);
+        L.py = lerp(L.py, (L.y / (S.H || 1) - 0.5) * -12, 0.05);
       }
-      raf = requestAnimationFrame(frame);
+
+      const r = L.r;
+      const lx = L.x - S.l - L.px; // centro da lente em coordenadas do palco
+      const ly = L.y - S.t - L.py;
+      stageEl.style.transform = `translate3d(${L.px}px, ${L.py}px, 0)`;
+
+      // tamanho da janela só muda na abertura ou ao pressionar (evita layout a cada quadro)
+      const size = Math.round(r * 2);
+      if (Math.abs(size - lastSize) >= 1) {
+        win.style.width = win.style.height = `${size}px`;
+        ring.style.width = ring.style.height = `${size}px`;
+        lastSize = size;
+      }
+      win.style.transform = `translate3d(${L.x - r}px, ${L.y - r}px, 0)`;
+      inner.style.transform = `translate3d(${r - lx * L.z}px, ${r - ly * L.z}px, 0) scale(${L.z})`;
+      ring.style.transform = `translate3d(${L.x - r}px, ${L.y - r}px, 0)`;
+      const show = r > 4 ? "1" : "0";
+      if (ring.style.opacity !== show) ring.style.opacity = win.style.opacity = show;
+      if (tagRef.current) {
+        tagRef.current.style.transform = `translate3d(${L.x}px, ${L.y + r + 14}px, 0) translateX(-50%)`;
+        const tag = L.user && !idle && r > 40 ? "1" : "0";
+        if (tagRef.current.style.opacity !== tag) tagRef.current.style.opacity = tag;
+      }
+
+      // dorme quando nada se move (movimento reduzido ou lente já parada sob o cursor)
+      const settled =
+        Math.abs(L.x - L.tx) < 0.3 && Math.abs(L.y - L.ty) < 0.3 && Math.abs(L.r - L.tr) < 0.3 && Math.abs(L.z - L.tz) < 0.002;
+      if (settled && reduced) return;
+      if (settled && !idle) {
+        // parada sob o cursor: acorda sozinha quando o piloto automático deve voltar
+        window.clearTimeout(idleTimer);
+        idleTimer = window.setTimeout(schedule, Math.max(50, L.lastMove + 4250 - now));
+        return;
+      }
+      schedule();
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    const schedule = () => {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
+    };
+    wake.current = schedule;
+
+    const stopObs = observeVisibility(wrap, (v) => {
+      visible = v;
+      if (v) schedule();
+      else if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    }, "0px");
+    const onVis = () => schedule();
+    document.addEventListener("visibilitychange", onVis);
+    schedule();
+    return () => {
+      stopObs();
+      window.clearTimeout(idleTimer);
+      document.removeEventListener("visibilitychange", onVis);
+      if (raf) cancelAnimationFrame(raf);
+      wake.current = () => undefined;
+    };
   }, [introDone]);
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -142,6 +197,7 @@ export default function Hero() {
     L.ty = e.clientY - rect.top;
     L.user = true;
     L.lastMove = performance.now();
+    wake.current();
     if (!touched) setTouched(true);
   };
 
@@ -164,30 +220,33 @@ export default function Hero() {
       {/* ---------- Palco das imagens ---------- */}
       <motion.div
         ref={wrapRef}
-        className="absolute inset-0 touch-pan-y"
+        className="absolute inset-0 touch-pan-y will-change-transform"
         style={{ scale: stageScale, y: stageY }}
         data-cursor="hide"
         onPointerMove={onPointerMove}
         onPointerDown={(e) => {
           onPointerMove(e);
           lens.current.down = true;
+          wake.current();
         }}
-        onPointerUp={() => (lens.current.down = false)}
-        onPointerCancel={() => (lens.current.down = false)}
+        onPointerUp={() => {
+          lens.current.down = false;
+          wake.current();
+        }}
+        onPointerCancel={() => {
+          lens.current.down = false;
+          wake.current();
+        }}
         onPointerLeave={() => {
           lens.current.down = false;
           lens.current.lastMove = performance.now() - 3000;
+          wake.current();
         }}
       >
         <div
-          className="absolute"
-          style={{
-            width: w,
-            height: h,
-            left: l,
-            top: t,
-            transform: "translate3d(var(--px, 0px), var(--py, 0px), 0)",
-          }}
+          ref={stageElRef}
+          className="absolute will-change-transform"
+          style={{ width: w, height: h, left: l, top: t }}
         >
           {/* Noite (estado padrão) */}
           <motion.img
@@ -195,39 +254,38 @@ export default function Hero() {
             alt="Fachada da sede da Rfeitosa Advogados Associados, em Sobral (CE), à noite"
             className="absolute inset-0 h-full w-full select-none"
             draggable={false}
-            initial={{ opacity: 0.25, scale: 1.14 }}
+            fetchPriority="high"
+            initial={{ opacity: 0.25, scale: LITE ? 1.06 : 1.14 }}
             animate={introDone ? { opacity: 1, scale: 1 } : undefined}
-            transition={{ duration: 2.2, ease: EASE_GLASS }}
+            transition={{ duration: LITE ? 1.4 : 2.2, ease: EASE_GLASS }}
           />
-          {/* Dia (revelado pela lente, com leve ampliação) */}
+        </div>
+
+        {/* Lente: janela redonda que se move por transform, com a fachada diurna ampliada dentro */}
+        <div
+          ref={windowRef}
+          aria-hidden
+          className="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-full opacity-0 will-change-transform"
+          style={{ width: 0, height: 0 }}
+        >
           <div
-            className="absolute inset-0"
-            aria-hidden
-            style={{
-              WebkitMaskImage:
-                "radial-gradient(circle at var(--lx) var(--ly), #000 calc(var(--r) - 1.5px), transparent var(--r))",
-              maskImage:
-                "radial-gradient(circle at var(--lx) var(--ly), #000 calc(var(--r) - 1.5px), transparent var(--r))",
-            }}
+            ref={innerRef}
+            className="absolute left-0 top-0 origin-top-left will-change-transform"
+            style={{ width: w, height: h }}
           >
-            <div
-              className="absolute inset-0"
-              style={{ transform: "scale(var(--z))", transformOrigin: "var(--lx) var(--ly)" }}
-            >
-              <img src={heroNight} alt="" className="absolute inset-0 h-full w-full" draggable={false} />
-              <img
-                src={facadeDay}
-                alt=""
-                draggable={false}
-                className="absolute"
-                style={{
-                  left: `${DAY.left * 100}%`,
-                  top: `${DAY.top * 100}%`,
-                  width: `${DAY.scale * 100}%`,
-                  height: `${DAY.scale * 100}%`,
-                }}
-              />
-            </div>
+            <img src={heroNight} alt="" className="absolute inset-0 h-full w-full" draggable={false} />
+            <img
+              src={facadeDay}
+              alt=""
+              draggable={false}
+              className="absolute"
+              style={{
+                left: `${DAY.left * 100}%`,
+                top: `${DAY.top * 100}%`,
+                width: `${DAY.scale * 100}%`,
+                height: `${DAY.scale * 100}%`,
+              }}
+            />
           </div>
         </div>
 
@@ -241,16 +299,22 @@ export default function Hero() {
         />
 
         {/* Aro da lente */}
-        <div ref={ringRef} className="pointer-events-none absolute left-0 top-0 rounded-full opacity-0" aria-hidden>
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              WebkitBackdropFilter: "blur(9px) saturate(170%)",
-              backdropFilter: "blur(9px) saturate(170%)",
-              WebkitMaskImage: "radial-gradient(circle, transparent calc(100% - 16px), #000 calc(100% - 15px))",
-              maskImage: "radial-gradient(circle, transparent calc(100% - 16px), #000 calc(100% - 15px))",
-            }}
-          />
+        <div
+          ref={ringRef}
+          className="pointer-events-none absolute left-0 top-0 rounded-full opacity-0 will-change-transform"
+          aria-hidden
+        >
+          {!LITE && (
+            <div
+              className="absolute inset-0 rounded-full"
+              style={{
+                WebkitBackdropFilter: "blur(7px) saturate(160%)",
+                backdropFilter: "blur(7px) saturate(160%)",
+                WebkitMaskImage: "radial-gradient(circle, transparent calc(100% - 16px), #000 calc(100% - 15px))",
+                maskImage: "radial-gradient(circle, transparent calc(100% - 16px), #000 calc(100% - 15px))",
+              }}
+            />
+          )}
           <div
             className="absolute inset-0 rounded-full"
             style={{
@@ -259,7 +323,7 @@ export default function Hero() {
             }}
           />
           <div
-            className="absolute inset-0 rounded-full mix-blend-screen"
+            className={`absolute inset-0 rounded-full ${LITE ? "" : "mix-blend-screen"}`}
             style={{
               background:
                 "radial-gradient(circle at 30% 22%, rgba(255,255,255,.38), rgba(255,255,255,0) 34%), radial-gradient(circle at 72% 84%, rgba(255,255,255,.12), rgba(255,255,255,0) 30%)",

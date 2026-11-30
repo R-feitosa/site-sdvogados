@@ -32,7 +32,7 @@ export default function Awards() {
           {AWARDS.map((a, i) => (
             <FadeIn key={a.id} delay={0.08 * i} className="h-full">
               <div role="listitem" className="h-full">
-                <Tilt max={10} className="glass specular group h-full overflow-hidden rounded-[28px]">
+                <Tilt max={10} className="glass glass-flat specular group h-full overflow-hidden rounded-[28px]">
                   {/* faixa holográfica */}
                   <div
                     aria-hidden

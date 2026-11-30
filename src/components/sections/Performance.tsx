@@ -7,6 +7,7 @@ import Tilt from "@/components/fx/Tilt";
 import CountUp from "@/components/fx/CountUp";
 import BrazilMap from "./BrazilMap";
 import { EASE_GLASS } from "@/lib/motion";
+import { LITE } from "@/lib/perf";
 
 const GROWTH = [
   { year: "2011", h: 20 },
@@ -105,7 +106,7 @@ export default function Performance() {
                 alt="Equipe da Rfeitosa Advogados Associados em frente à sede"
                 loading="lazy"
                 className="absolute inset-x-0 top-[-10%] h-[120%] w-full object-cover"
-                style={{ y: photoY }}
+                style={LITE ? undefined : { y: photoY }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0c0406]/85 via-transparent to-transparent" />
               <div className="glass absolute inset-x-4 bottom-4 rounded-[20px] p-5">
@@ -125,7 +126,7 @@ export default function Performance() {
 
           {/* Mapa */}
           <FadeIn className="md:col-span-2 lg:col-span-5 lg:row-span-2" delay={0.08}>
-            <Tilt max={4} className="glass specular h-full rounded-[28px] p-6 md:p-8">
+            <Tilt max={4} className="glass glass-flat specular h-full rounded-[28px] p-6 md:p-8">
               <div className="relative z-10 flex h-full flex-col">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -151,7 +152,7 @@ export default function Performance() {
 
           {/* Crescimento */}
           <FadeIn className="lg:col-span-3" delay={0.16}>
-            <Tilt max={5} className="glass specular h-full rounded-[28px] p-6">
+            <Tilt max={5} className="glass glass-flat specular h-full rounded-[28px] p-6">
               <div className="relative z-10">
                 <h3 className="text-[20px] font-normal">Crescimento consistente</h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-white/60">
@@ -166,7 +167,7 @@ export default function Performance() {
 
           {/* Parceiro estratégico */}
           <FadeIn className="lg:col-span-3" delay={0.22}>
-            <Tilt max={5} className="glass glass-wine specular h-full rounded-[28px] p-6">
+            <Tilt max={5} className="glass glass-wine glass-flat specular h-full rounded-[28px] p-6">
               <div className="relative z-10 flex h-full flex-col justify-between gap-8">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/25">
                   <Handshake className="h-5 w-5" />

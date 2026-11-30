@@ -1,5 +1,5 @@
 import { animate, useInView } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { formatBR } from "@/lib/motion";
 
 export default function CountUp({
@@ -22,23 +22,26 @@ export default function CountUp({
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "0px 0px -10% 0px" });
   const go = play ?? inView;
-  const [val, setVal] = useState(0);
+  const numRef = useRef<HTMLSpanElement>(null);
 
+  // escreve direto no texto (sem re-render do React a cada quadro)
   useEffect(() => {
     if (!go) return;
     const controls = animate(0, to, {
       duration,
       ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setVal(v),
+      onUpdate: (v) => {
+        if (numRef.current) numRef.current.textContent = `${prefix}${formatBR(v, decimals)}${suffix}`;
+      },
     });
     return () => controls.stop();
-  }, [go, to, duration]);
+  }, [go, to, duration, prefix, suffix, decimals]);
 
   return (
     <span ref={ref} className={`tabular ${className ?? ""}`} aria-label={`${prefix}${formatBR(to, decimals)}${suffix}`}>
-      <span aria-hidden>
+      <span aria-hidden ref={numRef}>
         {prefix}
-        {formatBR(val, decimals)}
+        {formatBR(0, decimals)}
         {suffix}
       </span>
     </span>

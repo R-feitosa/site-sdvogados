@@ -7,7 +7,7 @@ import { LineReveal, FadeIn } from "@/components/fx/Reveal";
 
 function Info({ p, compact = false }: { p: (typeof PARTNERS)[number]; compact?: boolean }) {
   return (
-    <div className={`glass rounded-[22px] ${compact ? "p-4" : "p-5 md:p-6"}`}>
+    <div className={`glass glass-flat rounded-[22px] ${compact ? "p-4" : "p-5 md:p-6"}`}>
       <div className="relative z-10 flex items-end justify-between gap-4">
         <div className="min-w-0">
           <h3 className={`display font-normal leading-none ${compact ? "text-[1.9rem]" : "text-[2.3rem]"}`}>{p.name}</h3>

@@ -6,5 +6,9 @@ import "@fontsource/cormorant-garamond/latin-500.css";
 import "@fontsource-variable/outfit/wght.css";
 import App from "./App.tsx";
 import "./index.css";
+import { LITE } from "./lib/perf";
+
+// Perfil leve (celular/tablet): o CSS usa html.lite para aliviar vidro, ruído e luzes animadas
+document.documentElement.classList.toggle("lite", LITE);
 
 createRoot(document.getElementById("root")!).render(<App />);

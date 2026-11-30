@@ -1,63 +1,75 @@
 import { AnimatePresence, motion, useAnimationFrame, useMotionValue, useTransform, type MotionValue } from "framer-motion";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import monogram from "@/assets/web/rf-logo-icon-trim.png";
 import { GROUP } from "@/content/site";
 import { EASE_GLASS, prefersReducedMotion } from "@/lib/motion";
+import { LITE, observeVisibility } from "@/lib/perf";
 import { LineReveal, FadeIn } from "@/components/fx/Reveal";
 
 const N = GROUP.length;
 const RX = 40; // raio horizontal da órbita (% da largura do palco)
 const RY = 34; // raio vertical (% da altura; palco 5:4 → elipse que sugere profundidade)
 
+/**
+ * Satélite da órbita. A posição é aplicada por transform em pixels (GPU), nunca por left/top,
+ * para não recalcular layout a cada quadro.
+ */
 function Satellite({
   index,
   rot,
+  dims,
   active,
   onSelect,
   onHover,
 }: {
   index: number;
   rot: MotionValue<number>;
+  dims: { w: MotionValue<number>; h: MotionValue<number> };
   active: boolean;
   onSelect: () => void;
   onHover: (on: boolean) => void;
 }) {
   const g = GROUP[index];
   const angle = useTransform(rot, (r) => ((r + (index * 360) / N) * Math.PI) / 180);
-  const left = useTransform(angle, (a) => `${50 + RX * Math.cos(a)}%`);
-  const top = useTransform(angle, (a) => `${50 + RY * Math.sin(a)}%`);
+  const x = useTransform([angle, dims.w] as MotionValue<number>[], ([a, w]: number[]) => (RX / 100) * w * Math.cos(a));
+  const y = useTransform([angle, dims.h] as MotionValue<number>[], ([a, h]: number[]) => (RY / 100) * h * Math.sin(a));
   const depth = useTransform(angle, (a) => (Math.sin(a) + 1) / 2);
   const scale = useTransform(depth, (d) => 0.7 + 0.42 * d);
-  const zIndex = useTransform(depth, (d) => (d > 0.5 ? 30 + Math.round(d * 10) : 5 + Math.round(d * 10)));
+  const zIndex = useTransform(depth, (d) => (d > 0.5 ? 30 : 5));
   const shade = useTransform(depth, (d) => Math.max(0, 0.35 - d * 0.6));
 
   return (
-    <motion.button
-      type="button"
-      className="absolute aspect-square w-[29%] md:w-[25%]"
-      style={{ left, top, scale, zIndex, x: "-50%", y: "-50%" }}
-      onClick={onSelect}
-      onPointerEnter={() => onHover(true)}
-      onPointerLeave={() => onHover(false)}
-      onFocus={() => onHover(true)}
-      onBlur={() => onHover(false)}
-      aria-pressed={active}
-      aria-label={g.name}
-      data-cursor="Ver"
+    <motion.div
+      className="absolute left-1/2 top-1/2 aspect-square w-[29%] will-change-transform md:w-[25%]"
+      style={{ x, y, zIndex }}
     >
-      <span
-        className={`glass absolute inset-0 rounded-full transition-shadow duration-500 ${
-          active ? "shadow-[0_0_0_2px_rgba(255,255,255,.85),0_20px_60px_-10px_rgba(179,18,58,.8)]" : ""
-        }`}
-      />
-      <span
-        className="absolute inset-[11%] z-10 flex items-center justify-center overflow-hidden rounded-full"
-        style={{ background: g.dark ? "#001451" : "rgba(255,255,255,.94)" }}
+      <motion.button
+        type="button"
+        className="absolute inset-0 -translate-x-1/2 -translate-y-1/2"
+        style={{ scale }}
+        onClick={onSelect}
+        onPointerEnter={() => onHover(true)}
+        onPointerLeave={() => onHover(false)}
+        onFocus={() => onHover(true)}
+        onBlur={() => onHover(false)}
+        aria-pressed={active}
+        aria-label={g.name}
+        data-cursor="Ver"
       >
-        <img src={g.logo} alt="" className="w-[82%] object-contain" draggable={false} />
-      </span>
-      <motion.span className="absolute inset-0 z-20 rounded-full bg-[#0c0406]" style={{ opacity: shade }} />
-    </motion.button>
+        <span
+          className={`absolute inset-0 rounded-full transition-shadow duration-500 ${
+            LITE ? "bg-white/10 ring-1 ring-white/30" : "glass"
+          } ${active ? "shadow-[0_0_0_2px_rgba(255,255,255,.85),0_20px_60px_-10px_rgba(179,18,58,.8)]" : ""}`}
+        />
+        <span
+          className="absolute inset-[11%] z-10 flex items-center justify-center overflow-hidden rounded-full"
+          style={{ background: g.dark ? "#001451" : "rgba(255,255,255,.94)" }}
+        >
+          <img src={g.logo} alt="" className="w-[82%] object-contain" draggable={false} />
+        </span>
+        <motion.span className="absolute inset-0 z-20 rounded-full bg-[#0c0406]" style={{ opacity: shade }} />
+      </motion.button>
+    </motion.div>
   );
 }
 
@@ -84,10 +96,33 @@ export default function Ecosystem() {
   const rot = useMotionValue(-90);
   const [active, setActive] = useState(0);
   const hovering = useRef(false);
+  const visible = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const stageW = useMotionValue(600);
+  const stageH = useMotionValue(480);
+  const dims = { w: stageW, h: stageH };
   const reduced = prefersReducedMotion();
 
+  useEffect(() => {
+    const el = stageRef.current;
+    const sec = sectionRef.current;
+    if (!el || !sec) return;
+    const ro = new ResizeObserver(([e]) => {
+      stageW.set(e.contentRect.width);
+      stageH.set(e.contentRect.height);
+    });
+    ro.observe(el);
+    const stop = observeVisibility(sec, (v) => (visible.current = v));
+    return () => {
+      ro.disconnect();
+      stop();
+    };
+  }, [stageW, stageH]);
+
+  // gira só com a seção na tela e sem o mouse em cima
   useAnimationFrame((_, delta) => {
-    if (reduced || hovering.current) return;
+    if (reduced || hovering.current || !visible.current) return;
     rot.set(rot.get() + delta * 0.008);
   });
 
@@ -112,7 +147,7 @@ export default function Ecosystem() {
   const g = GROUP[active];
 
   return (
-    <section id="rf-group" className="relative overflow-hidden py-20 md:py-28" aria-label="Ecossistema RF Group">
+    <section ref={sectionRef} id="rf-group" className="relative overflow-hidden py-20 md:py-28" aria-label="Ecossistema RF Group">
       <div aria-hidden className="pointer-events-none absolute right-[-10%] top-1/2 h-[900px] w-[900px] -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(128,0,32,.45),transparent)]" />
 
       <div className="shell relative grid items-center gap-12 lg:grid-cols-12">
@@ -164,7 +199,7 @@ export default function Ecosystem() {
         </div>
 
         <FadeIn className="lg:col-span-7" delay={0.1}>
-          <div className="relative mx-auto aspect-[5/4] w-full max-w-[700px]">
+          <div ref={stageRef} className="relative mx-auto aspect-[5/4] w-full max-w-[700px]">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden>
               <ellipse cx="50" cy="50" rx={RX} ry={RY} fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <ellipse cx="50" cy="50" rx={RX + 7} ry={RY + 8} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
@@ -176,7 +211,12 @@ export default function Ecosystem() {
             {/* núcleo */}
             <div className="absolute left-1/2 top-1/2 z-20 flex aspect-square w-[32%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center">
               <div className="glass glass-wine absolute inset-0 rounded-full" />
-              <div aria-hidden className="absolute inset-[-18%] animate-[spin_24s_linear_infinite] rounded-full border border-dashed border-white/10" />
+              <div
+                aria-hidden
+                className={`absolute inset-[-18%] rounded-full border border-dashed border-white/10 ${
+                  LITE ? "" : "animate-[spin_24s_linear_infinite]"
+                }`}
+              />
               <img src={monogram} alt="" className="relative z-10 w-[34%]" />
               <span className="relative z-10 mt-2 text-[12px] tracking-[0.02em] text-white/80 md:text-[14px]">RF Group</span>
             </div>
@@ -186,6 +226,7 @@ export default function Ecosystem() {
                 key={c.id}
                 index={i}
                 rot={rot}
+                dims={dims}
                 active={i === active}
                 onSelect={() => select(i)}
                 onHover={(on) => {

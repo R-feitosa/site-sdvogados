@@ -1,22 +1,25 @@
 import { motion, useInView } from "framer-motion";
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { BR_DOTS, BR_VIEWBOX, CAPITALS, CE_DOT_INDEX, SOBRAL } from "@/content/geo";
 import { EASE_GLASS } from "@/lib/motion";
+import { LITE, observeVisibility } from "@/lib/perf";
 
 const BR_H = Number(BR_VIEWBOX.split(" ")[3]);
+
+/** Pontos do mapa num único <path> por cor (2 elementos em vez de ~1.100 círculos) */
+const dotPath = (filter: (i: number) => boolean, r: number) =>
+  BR_DOTS.reduce(
+    (d, [x, y], i) => (filter(i) ? `${d}M${x - r},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0` : d),
+    "",
+  );
+const DOTS_BR = dotPath((i) => !CE_DOT_INDEX.has(i), 0.46);
+const DOTS_CE = dotPath((i) => CE_DOT_INDEX.has(i), 0.62);
 
 const Dots = memo(function Dots() {
   return (
     <g>
-      {BR_DOTS.map(([x, y], i) => (
-        <circle
-          key={i}
-          cx={x}
-          cy={y}
-          r={CE_DOT_INDEX.has(i) ? 0.62 : 0.46}
-          fill={CE_DOT_INDEX.has(i) ? "#d4214f" : "url(#br-wave)"}
-        />
-      ))}
+      <path d={DOTS_BR} fill={LITE ? "rgba(255,255,255,0.24)" : "url(#br-wave)"} />
+      <path d={DOTS_CE} fill="#d4214f" />
     </g>
   );
 });
@@ -43,6 +46,14 @@ export default function BrazilMap() {
   const ref = useRef<SVGSVGElement>(null);
   const inView = useInView(ref, { once: true, margin: "0px 0px -15% 0px" });
   const [hover, setHover] = useState<string | null>(null);
+
+  // a onda luminosa (SVG animado) só roda com o mapa na tela
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    svg.pauseAnimations();
+    return observeVisibility(svg, (v) => (v ? svg.unpauseAnimations() : svg.pauseAnimations()));
+  }, []);
 
   const arcs = useMemo(
     () =>
@@ -71,7 +82,7 @@ export default function BrazilMap() {
             <stop offset="0.9" stopColor="rgba(255,255,255,0.85)" />
             <stop offset="0.96" stopColor="rgba(255,255,255,0.22)" />
             <stop offset="1" stopColor="rgba(255,255,255,0.22)" />
-            <animate attributeName="r" values="1;120" dur="5.5s" repeatCount="indefinite" />
+            {!LITE && <animate attributeName="r" values="1;120" dur="5.5s" repeatCount="indefinite" />}
           </radialGradient>
           <linearGradient id="br-arc" x1="0" x2="1" y1="0" y2="0">
             <stop offset="0" stopColor="#ff4d6d" stopOpacity="0.9" />
@@ -89,8 +100,8 @@ export default function BrazilMap() {
               d={a.d}
               stroke={hover === a.uf ? "#ffffff" : "rgba(255,255,255,0.32)"}
               strokeWidth={hover === a.uf ? 0.42 : 0.18}
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={inView ? { pathLength: 1, opacity: 1 } : undefined}
+              initial={LITE ? false : { pathLength: 0, opacity: 0 }}
+              animate={inView || LITE ? { pathLength: 1, opacity: 1 } : undefined}
               transition={{ duration: 1.4, ease: EASE_GLASS, delay: 0.3 + a.dist * 0.018 }}
             />
           ))}
@@ -109,8 +120,8 @@ export default function BrazilMap() {
               cx={a.x}
               cy={a.y}
               fill="#fff"
-              initial={{ r: 0 }}
-              animate={inView ? { r: hover === a.uf ? 1.15 : 0.72 } : undefined}
+              initial={LITE ? false : { r: 0 }}
+              animate={inView || LITE ? { r: hover === a.uf ? 1.15 : 0.72 } : undefined}
               transition={{ duration: 0.5, delay: inView && !hover ? 0.9 + a.dist * 0.018 : 0 }}
             />
           </g>
