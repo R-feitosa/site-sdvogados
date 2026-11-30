@@ -15,7 +15,6 @@ const NAV_OF: Record<string, string> = {
   performance: "inicio",
   areas: "areas",
   socios: "socios",
-  reconhecimento: "socios",
   sobre: "sobre",
   principios: "sobre",
   "rf-group": "sobre",

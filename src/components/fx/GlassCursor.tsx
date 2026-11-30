@@ -29,12 +29,11 @@ export default function GlassCursor() {
     const root = document.documentElement;
     root.classList.add("has-glass-cursor");
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      x.set(e.clientX);
-      y.set(e.clientY);
-      setVisible(true);
-      const t = e.target as HTMLElement | null;
+    let lastX = -1;
+    let lastY = -1;
+    let raf = 0;
+
+    const classify = (t: Element | null) => {
       const tagged = t?.closest<HTMLElement>("[data-cursor]");
       if (tagged) {
         const v = tagged.dataset.cursor ?? "";
@@ -52,17 +51,38 @@ export default function GlassCursor() {
       if (t?.closest("a, button, [role='button'], label")) setMode("hover");
       else setMode("idle");
     };
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      x.set(e.clientX);
+      y.set(e.clientY);
+      setVisible(true);
+      classify(e.target as Element | null);
+    };
+    // ao rolar sem mexer o mouse, o elemento sob o cursor muda: reavalia uma vez por quadro
+    const onScroll = () => {
+      if (lastX < 0 || raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        classify(document.elementFromPoint(lastX, lastY));
+      });
+    };
     const onLeave = () => setVisible(false);
     const onDown = () => setDown(true);
     const onUp = () => setDown(false);
 
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("pointerup", onUp);
     return () => {
       root.classList.remove("has-glass-cursor");
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
       document.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);

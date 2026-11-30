@@ -1,110 +1,17 @@
-import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
-import equipe from "@/assets/web/equipe-completa.webp";
 import sede from "@/assets/web/sede-aerea.webp";
 import reel720 from "@/assets/web/video/reel-720.mp4";
 import reel1080 from "@/assets/web/video/reel-1080.mp4";
 import reelPoster from "@/assets/web/video/reel-poster.jpg";
-import { STORY_STATS } from "@/content/site";
+import { AWARDS, STORY_STATS } from "@/content/site";
 import { useSite } from "@/providers/SiteProvider";
-import { EASE_GLASS, useMediaQuery } from "@/lib/motion";
+import { EASE_GLASS } from "@/lib/motion";
 import { LITE } from "@/lib/perf";
 import { LineReveal, FadeIn } from "@/components/fx/Reveal";
 import CountUp from "@/components/fx/CountUp";
 import Magnetic from "@/components/fx/Magnetic";
-
-const STATEMENT = "Não somos apenas advogados; somos um ecossistema de proteção ao seu negócio.".split(" ");
-
-function Word({ word, i, total, p }: { word: string; i: number; total: number; p: MotionValue<number> }) {
-  const start = 0.32 + (i / total) * 0.5;
-  const opacity = useTransform(p, [start, start + 0.06], [0.1, 1]);
-  const y = useTransform(p, [start, start + 0.06], ["0.18em", "0em"]);
-  return (
-    <motion.span className="inline-block" style={{ opacity, y }}>
-      {word}&nbsp;
-    </motion.span>
-  );
-}
-
-/**
- * Abertura da seção: a foto da equipe se expande e a frase-manifesto aparece palavra por palavra.
- * A expansão é feita com transform (scale) numa camada própria; não há clip-path animado,
- * que obrigaria a repintar a foto inteira a cada quadro.
- */
-function Manifesto() {
-  const ref = useRef<HTMLDivElement>(null);
-  // em telas estreitas a foto vira um cartão horizontal (mostra a equipe inteira) com a frase abaixo
-  const narrow = useMediaQuery("(max-width: 1023px)");
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const frameScale = useTransform(p, [0, 0.45], narrow ? [0.88, 1] : [0.62, 1]);
-  const radius = useTransform(p, [0, 0.45], [36, 0]);
-  const imgScale = useTransform(p, [0, 0.6], [1.25, 1]);
-  const shade = useTransform(p, [0.15, 0.5], [0.2, 0.82]);
-
-  const statement = (
-    <p
-      className={`display relative z-10 font-light leading-[1.04] ${
-        narrow
-          ? "mt-8 max-w-[22ch] text-center text-[clamp(2rem,7.4vw,3.4rem)]"
-          : "shell max-w-[1100px] text-center text-[clamp(2.2rem,5.4vw,5.2rem)]"
-      }`}
-    >
-      {STATEMENT.map((w, i) => (
-        <Word key={i} word={w} i={i} total={STATEMENT.length} p={p} />
-      ))}
-    </p>
-  );
-
-  if (narrow) {
-    return (
-      <div ref={ref} className="relative h-[200vh]">
-        <div className="shell sticky top-0 flex h-[100svh] flex-col items-center justify-center">
-          <motion.div
-            className="relative aspect-[4/3] w-full max-w-[720px] overflow-hidden rounded-[24px] will-change-transform"
-            style={{ scale: frameScale }}
-          >
-            <img
-              src={equipe}
-              alt="A equipe completa reunida"
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover"
-              style={{ objectPosition: "50% 70%" }}
-            />
-            <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0c0406]/60 to-transparent" />
-          </motion.div>
-          {statement}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div ref={ref} className="relative h-[230vh]">
-      <div className="sticky top-0 flex h-[100svh] items-center justify-center overflow-hidden">
-        <motion.div
-          className="absolute inset-0 overflow-hidden will-change-transform"
-          style={{ scale: frameScale, borderRadius: radius }}
-        >
-          <motion.img
-            src={equipe}
-            alt="A equipe completa reunida"
-            loading="lazy"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: "50% 62%", scale: LITE ? 1 : imgScale }}
-          />
-          <motion.div
-            className="absolute inset-0"
-            style={{ opacity: shade, background: "linear-gradient(180deg, rgba(12,4,6,.86) 0%, rgba(40,6,14,.8) 55%, rgba(12,4,6,.9) 100%)" }}
-          />
-        </motion.div>
-        {statement}
-      </div>
-    </div>
-  );
-}
 
 function ReelModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { lockScroll } = useSite();
@@ -252,9 +159,7 @@ export default function Story() {
 
   return (
     <section id="sobre" aria-label="Nossa história" className="relative">
-      <Manifesto />
-
-      <div className="shell grid gap-12 py-20 md:py-28 lg:grid-cols-12 lg:gap-16">
+      <div className="shell grid gap-12 pb-14 pt-20 md:pb-16 md:pt-28 lg:grid-cols-12 lg:gap-16">
         <FadeIn className="lg:col-span-5">
           <div ref={plaqueRef} className="relative h-[460px] overflow-hidden rounded-[28px] md:h-[620px]">
             {/* O escritório fica em ~51% × 38% da foto; o ponto de foco e a origem do zoom são os mesmos */}
@@ -321,6 +226,27 @@ export default function Story() {
           </button>
         </div>
       </div>
+
+      {/* Certificações: só texto, sem selos nem cartões */}
+      <FadeIn className="shell">
+        <div id="reconhecimento" className="grid gap-8 pt-2 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-5">
+            <p className="text-[13px] text-white/45">Reconhecimentos</p>
+            <h3 className="display mt-2 text-[clamp(1.9rem,3.2vw,2.8rem)] font-light leading-[1.05]">
+              Prêmios e certificações.
+            </h3>
+          </div>
+          <ul className="grid gap-7 sm:grid-cols-3 sm:gap-6 lg:col-span-7">
+            {AWARDS.map((a) => (
+              <li key={a.id} className="border-t border-white/15 pt-4">
+                <p className="tabular text-[12.5px] text-white/45">{a.year}</p>
+                <h4 className="mt-1 text-[16px] font-normal leading-snug text-white">{a.title}</h4>
+                <p className="mt-2.5 text-[14.5px] leading-relaxed text-white/60">{a.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </FadeIn>
 
       <Cinema />
     </section>

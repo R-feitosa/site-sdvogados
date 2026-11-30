@@ -4,15 +4,16 @@ import partnerRoneely from "@/assets/web/partner-roneely.webp";
 import partnerTayse from "@/assets/web/partner-tayse.webp";
 import partnerFabio from "@/assets/web/partner-fabio.webp";
 
-import awardLaqi from "@/assets/web/awards/latin-american-quality.png";
-import awardGptw from "@/assets/web/awards/gptw.png";
-import awardIso from "@/assets/web/awards/iso-9001.png";
-
-import grpAdvogados from "@/assets/web/group/rfeitosa-advogados.png";
-import grpImoveis from "@/assets/web/group/feitosa-imoveis.png";
-import grpEco from "@/assets/web/group/eco-solucoes.png";
-import grpValley from "@/assets/web/group/connect-valley.png";
-import grpAcademy from "@/assets/web/group/connect-academy.png";
+import logoAdvogados from "@/assets/web/group/logo-advogados.webp";
+import logoImoveis from "@/assets/web/group/logo-imoveis.webp";
+import logoEco from "@/assets/web/group/logo-eco.webp";
+import logoAcademy from "@/assets/web/group/logo-academy.webp";
+import logoValley from "@/assets/web/group/connect-valley.png";
+import iconAdvogados from "@/assets/web/group/icon-advogados.png";
+import iconImoveis from "@/assets/web/group/icon-imoveis.png";
+import iconEco from "@/assets/web/group/icon-eco.png";
+import iconAcademy from "@/assets/web/group/icon-academy.png";
+import iconValley from "@/assets/web/group/icon-valley.png";
 
 /* --------------------------------------------------------------------------
    Conteúdo central do site. Para editar textos, telefones ou endereços,
@@ -58,7 +59,6 @@ export const RAIL = [
   { id: "performance", label: "Alta performance" },
   { id: "areas", label: "Áreas de atuação" },
   { id: "socios", label: "Sócios" },
-  { id: "reconhecimento", label: "Reconhecimento" },
   { id: "sobre", label: "Nossa história" },
   { id: "principios", label: "Princípios" },
   { id: "rf-group", label: "RF Group" },
@@ -197,6 +197,7 @@ export const PARTNERS = [
   },
 ];
 
+/** Certificações (exibidas só em texto, na seção "Nossa história") */
 export const AWARDS = [
   {
     id: "laqi",
@@ -204,8 +205,6 @@ export const AWARDS = [
     title: "Latin American Quality Institute",
     text: "Reconhecimento internacional pela excelência em qualidade e inovação nos serviços jurídicos prestados na América Latina.",
     year: "2024",
-    logo: awardLaqi,
-    wide: true,
   },
   {
     id: "gptw",
@@ -213,8 +212,6 @@ export const AWARDS = [
     title: "Great Place to Work",
     text: "Certificação que reconhece o escritório como um excelente ambiente de trabalho, pela cultura organizacional e pelo cuidado com os colaboradores.",
     year: "2024",
-    logo: awardGptw,
-    wide: false,
   },
   {
     id: "iso",
@@ -222,8 +219,6 @@ export const AWARDS = [
     title: "ISO 9001",
     text: "Certificação internacional de sistema de gestão da qualidade: processos padronizados e excelência operacional em todos os serviços.",
     year: "2024",
-    logo: awardIso,
-    wide: false,
   },
 ];
 
@@ -246,41 +241,78 @@ export const PRINCIPLES = [
   },
 ];
 
-export const GROUP = [
+/**
+ * Empresas do RF Group, na ordem da Mandala (sentido horário a partir do topo).
+ * `color` é a cor da fatia na Mandala oficial; `ink`, a cor do ícone sobre ela.
+ * `angle` é o ângulo do meio da fatia (graus, 0° = direita, sentido horário).
+ */
+export type GroupCompany = {
+  id: string;
+  name: string;
+  short: string;
+  color: string;
+  ink: string;
+  angle: number;
+  icon: string;
+  logo: string;
+  text: string;
+};
+
+export const GROUP: GroupCompany[] = [
   {
     id: "advogados",
     name: "Rfeitosa Advogados",
-    logo: grpAdvogados,
-    dark: false,
+    short: "Advogados",
+    color: "#6d0101",
+    ink: "#ffffff",
+    angle: -54,
+    icon: iconAdvogados,
+    logo: logoAdvogados,
     text: "Advocacia empresarial preventiva e contenciosa: o núcleo jurídico do grupo.",
   },
   {
     id: "imoveis",
     name: "Feitosa Imóveis",
-    logo: grpImoveis,
-    dark: false,
+    short: "Imóveis",
+    color: "#202964",
+    ink: "#ffffff",
+    angle: 18,
+    icon: iconImoveis,
+    logo: logoImoveis,
     text: "Participações e desenvolvimento imobiliário.",
   },
   {
     id: "eco",
     name: "Eco Soluções",
-    logo: grpEco,
-    dark: false,
+    short: "Eco",
+    color: "#727272",
+    ink: "#ffffff",
+    angle: 90,
+    icon: iconEco,
+    logo: logoEco,
     text: "Consultoria empresarial em gestão de pessoas e compliance.",
-  },
-  {
-    id: "valley",
-    name: "Connect Valley",
-    logo: grpValley,
-    dark: true,
-    text: "O encontro anual de empreendedores realizado em Sobral.",
   },
   {
     id: "academy",
     name: "Connect Academy",
-    logo: grpAcademy,
-    dark: true,
+    short: "Academy",
+    color: "#f5cd54",
+    ink: "#182152",
+    angle: 162,
+    icon: iconAcademy,
+    logo: logoAcademy,
     text: "Educação executiva e imersões para empresários.",
+  },
+  {
+    id: "valley",
+    name: "Connect Valley",
+    short: "Connect",
+    color: "#14183b",
+    ink: "#ffffff",
+    angle: 234,
+    icon: iconValley,
+    logo: logoValley,
+    text: "O encontro anual de empreendedores realizado em Sobral.",
   },
 ];
 

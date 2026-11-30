@@ -11,7 +11,6 @@ import Clients from "@/components/sections/Clients";
 import Performance from "@/components/sections/Performance";
 import PracticeAreas from "@/components/sections/PracticeAreas";
 import Partners from "@/components/sections/Partners";
-import Awards from "@/components/sections/Awards";
 import Story from "@/components/sections/Story";
 import Principles from "@/components/sections/Principles";
 import Ecosystem from "@/components/sections/Ecosystem";
@@ -63,7 +62,6 @@ const Index = () => {
         <Performance />
         <PracticeAreas />
         <Partners />
-        <Awards />
         <Story />
         <Principles />
         <Ecosystem />
