@@ -2,7 +2,6 @@ import { Scale, Building2, Users, Landmark, ShieldCheck, Briefcase, type LucideI
 
 import partnerRoneely from "@/assets/web/partner-roneely.webp";
 import partnerTayse from "@/assets/web/partner-tayse.webp";
-import partnerFabio from "@/assets/web/partner-fabio.webp";
 
 import logoAdvogados from "@/assets/web/group/logo-advogados.webp";
 import logoImoveis from "@/assets/web/group/logo-imoveis.webp";
@@ -182,18 +181,11 @@ export const PARTNERS = [
     linkedin: "https://www.linkedin.com/in/roneely-feitosa-76680a87",
   },
   {
-    name: "Dra. Tayse Ponte",
+    name: "Dra. Tayse Feitosa",
     role: "Sócia proprietária",
     title: "Diretora financeira",
     photo: partnerTayse,
     linkedin: "https://www.linkedin.com/in/tayse-feitosa-831243192",
-  },
-  {
-    name: "Dr. Fabio Freitas",
-    role: "Sócio",
-    title: "Diretor",
-    photo: partnerFabio,
-    linkedin: "",
   },
 ];
 

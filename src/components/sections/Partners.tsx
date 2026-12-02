@@ -34,6 +34,9 @@ function Info({ p, compact = false }: { p: (typeof PARTNERS)[number]; compact?: 
  * Sócios em painéis sanfonados: o painel em foco se expande e revela a ficha em vidro.
  * Os demais mostram o nome na vertical.
  */
+/** Quanto o painel em foco cresce: com poucos sócios, menos, para a foto não virar uma faixa horizontal. */
+const GROW = PARTNERS.length > 2 ? 2.4 : 1.6;
+
 export default function Partners() {
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [active, setActive] = useState(0);
@@ -60,7 +63,7 @@ export default function Partners() {
                     key={p.name}
                     className="relative overflow-hidden rounded-[28px]"
                     initial={false}
-                    animate={{ flex: on ? 2.4 : 1 }}
+                    animate={{ flex: on ? GROW : 1 }}
                     transition={{ duration: 0.9, ease: EASE_GLASS }}
                     onPointerEnter={() => setActive(i)}
                     onFocus={() => setActive(i)}
